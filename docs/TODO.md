@@ -26,28 +26,32 @@
 	 - [x] Qué borrar muestre el selector correcto
 	 - [x] Qué el terminal quede bien (no mezclar comando con línea de terminal en la misma línea)
 	 - [x] Organización automática de archivos (como está en el otro proyecto)
- - [ ] Implement sqlite
+ - [x] Implement sqlite
 	 - [x] Design sql scheme and basic tests
 	 - [x] Generalize code to adapt between text and sqlite seemlesly
 	 - [x] Implementar funciones 
-	 - [ ] link parent task and child task
- - [ ] Hacer migración a base de datos
+	 - [x] link parent task and child task
+ - [ ] Implement Odoo
+	 - [x] Quitar odoo project de OdooStorageConfig
+	 - [x] Habilitar create project
+		- [x] No usar un search a odoo del id
+	 - [x] Habilitar create task
+	 - [x] Habilitar link2tasks
+	 - [ ] Hacer migración a base de datos
+		- [ ] De Sqlite a Odoo
+	 	- [ ] De Odoo a Sqlite
+ - [ ] Mejorar cualquier_cosa.txt a algo más serio
+	 - [ ] Usar json
+	 - [ ] Cambiar ubicación
+ - [ ] Los module no puede tener panics
+ - [ ] Crear TUI (terminal user interface)
+ - [ ] Hacer CLI de forma que pueda ser no interactiva
  - [ ] Hacer análisis básico en rust
 	 - [ ] Día
 	 - [ ] Semana
- - [ ] Implementar con github
- - [ ] Mover a ratatui
-	 - [ ] Hacer interfaces ya existentes
-		 - [ ] Seleccionar tarea (o crearla)
-			 - [ ] Hacer un bloque con barra de búsqueda
-			 - [ ] Hacer un  bloque con resultados
-				 - [ ] Barra de con números para seleccionar de una con números
-		 - [ ] Darle un comentario a la tarea que se terminó
-			 - [ ] Hacer un bloque con cuanto llevo hecho de esa tarea
  - [ ] Mostrar las tareas en orden de ultimamente hechas
  - [ ] Si hay una tarea en curso desde el día anterior terminarla y seguirla hoy
  - [ ] Hacer cálculo de semana anterior
-
  - [ ] Hacer forma de ver semana anterior
  - [ ] Seguir con otra tarea
  - [ ] Hacer delays de tiempo (empecé hace 5 mins)

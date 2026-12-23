@@ -1,16 +1,12 @@
-use crate::data_managing::data_sqlite::models::{
-    NewProject, NewProjectTaskDependency, Project, Task,
-};
-use crate::data_managing::data_sqlite::schema::{
-    project_task_dependencies, projects, projects::dsl::*, tasks,
-};
+use crate::data_managing::data_sqlite::models::{NewProject, NewProjectTaskDependency};
+use crate::data_managing::data_sqlite::schema::{project_task_dependencies, projects::dsl::*};
 
 use diesel::prelude::*;
 
-pub fn get_all_projects(conn: &mut SqliteConnection) -> Vec<String> {
+pub fn get_all_projects(conn: &mut SqliteConnection) -> Vec<(String, i32)> {
     projects
-        .select(name)
-        .load::<String>(conn)
+        .select((name, id))
+        .load::<(String, i32)>(conn)
         .expect("Error loading projects")
 }
 
@@ -23,7 +19,7 @@ pub fn create_project(
     project_created_at: &str,
     project_updated_at: &str,
     project_time_spent: Option<i32>,
-) -> usize {
+) -> i32 {
     diesel::insert_into(projects)
         .values(&NewProject {
             name: project_name,
@@ -34,22 +30,19 @@ pub fn create_project(
             updated_at: project_updated_at,
             time_spent: project_time_spent,
         })
-        .execute(conn)
+        .returning(id)
+        .get_result::<i32>(conn)
         .expect("Error storing new project")
 }
 
-pub fn link_task_to_project(conn: &mut SqliteConnection, project_name: &str, task_name: &str) {
-    let project = projects::table
-        .filter(projects::name.eq(project_name))
-        .first::<Project>(conn);
-
-    let task = tasks::table
-        .filter(tasks::title.eq(task_name))
-        .first::<Task>(conn);
-
+pub fn link_task_to_project(
+    conn: &mut SqliteConnection,
+    target_project_id: i32,
+    target_task_id: i32,
+) {
     let new_dependency = NewProjectTaskDependency {
-        project_id: project.unwrap().id,
-        task_id: task.unwrap().id,
+        project_id: target_project_id,
+        task_id: target_task_id,
     };
 
     diesel::insert_into(project_task_dependencies::table)

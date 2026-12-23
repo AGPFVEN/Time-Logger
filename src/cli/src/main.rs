@@ -2,23 +2,16 @@ use clap::{Parser, Subcommand};
 use serde::Deserialize;
 use std::{fs, io::ErrorKind, panic};
 
-use app_core::data_managing::{Storage, TimerState};
+use app_core::data_managing::{Storage, TimerState, StorageConfig};
 mod subcommands;
 use subcommands::{
     link_tasks::link_tasks,
     record_time_entry::{end_record_note, start_record_note},
 };
 
-// Structure of config file
 #[derive(Deserialize, Debug)]
 struct ConfigPrincipal {
     storage: StorageConfig,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(rename_all = "snake_case")]
-enum StorageConfig {
-    Sqlite { database_url: String },
 }
 
 // Flags
@@ -41,27 +34,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get all arguments
     let args = Args::parse();
 
-    // Read, parse and validate config file
-    let config_file_content = match fs::read_to_string(&args.config_path) {
+    let config_content = match fs::read_to_string(&args.config_path) {  // Config reading
         Ok(content) => content,
-        Err(error) => match error.kind() {
+        Err(err) => match err.kind() {
             ErrorKind::NotFound => {
-                panic!("Config file could not be found");
+                return Err(format!(
+                    "Config file could not be found in '{}'",
+                    args.config_path.display()
+                )
+                .into());
             }
-            _ => {
-                panic!("Error trying to read config file");
+            ErrorKind::PermissionDenied => {
+                return Err(format!(
+                    "There's no permission to read '{}'",
+                    args.config_path.display()
+                )
+                .into());
             }
+            _ => return Err(Box::new(err)),
         },
     };
-    let config: ConfigPrincipal =
-        toml::from_str(&config_file_content).expect("Error while parsing config file");
 
-    // Set up storage configuration
-    let storage_obj: Box<dyn Storage> = match config.storage {
-        StorageConfig::Sqlite { database_url } => Box::new(
-            app_core::data_managing::data_sqlite::SqliteStorage::init(&database_url),
-        ),
+    let config: ConfigPrincipal = match toml::from_str(&config_content) {   // Config Parsing
+        Ok(parsed) => parsed,
+        Err(err) => {
+            return Err(format!("Error parsing TOML config file:\n{err}").into());
+        }
     };
+
+    let storage_obj: Box<dyn Storage> = config.storage.build(); // Config building
 
     // Route subcommand
     match args.command {
@@ -76,7 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Err(_) => panic!("Error ending timer"),
                 }
             }
-            _ => panic!("Something has gone very wrong"),
+            _ => panic!("The operation related to recording a time entry couldn't be identified"),
         },
         Commands::Link => match link_tasks(storage_obj) {
             Ok(_) => println!("Task link succesful"),

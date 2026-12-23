@@ -1,6 +1,10 @@
 [storage]
-# Configuration for the storage backend.
-# Currently, only 'sqlite' is supported by the application structure.
 
-[storage.sqlite]
-database_url = "./../testing.db"
+#[storage.odoo]
+#url = "http://url"
+#db = "db_name"
+#username = "db_user"
+#token = "db_token"
+
+# [storage.sqlite]
+# database_url = "<relative or absolute path"

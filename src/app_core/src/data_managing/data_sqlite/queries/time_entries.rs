@@ -1,7 +1,5 @@
 use crate::data_managing::data_sqlite::models::{NewTimeEntry, TimeEntry, UpdateTimeEntry};
-use crate::data_managing::data_sqlite::schema::{
-    project_task_dependencies, projects, tasks, time_entries, time_entries::dsl::*,
-};
+use crate::data_managing::data_sqlite::schema::{time_entries, time_entries::dsl::*};
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
 
@@ -15,27 +13,12 @@ pub fn find_incomplete(conn: &mut SqliteConnection) -> Option<TimeEntry> {
 
 pub fn create_time_entry(
     conn: &mut SqliteConnection,
-    project_name: &str,
-    task_name: &str,
+    target_task_id: i32,
     start_time_input: &str,
 ) -> Result<(), diesel::result::Error> {
-    let target_task_id = project_task_dependencies::table
-        .inner_join(projects::table)
-        .inner_join(tasks::table)
-        .filter(projects::name.eq(project_name))
-        .filter(tasks::title.eq(task_name))
-        .select(tasks::id)
-        .first::<i32>(conn)
-        .optional()?;
-
-    let target_task_id_result = match target_task_id {
-        Some(target) => target,
-        None => return Err(diesel::result::Error::NotFound),
-    };
-
     match diesel::insert_into(time_entries::table)
         .values(&NewTimeEntry {
-            task_id: target_task_id_result,
+            task_id: target_task_id,
             start_time: &start_time_input,
             end_time: None,
             description: None,

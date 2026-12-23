@@ -10,12 +10,12 @@ use std::io::{self, Write};
 use app_core::{data_managing::Storage, utils};
 
 pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
-    let projects: Vec<String> = storage.get_projects();
+    let projects: Vec<(String, i64)> = storage.get_projects();
 
     // Needed variables
-    let mut selected_project: String = "".to_string();
-    let mut project_tasks: Vec<String> = Vec::new();
-    let mut selector: Vec<String> = Vec::new();
+    let mut selected_project: Option<(String, i64)> = None;
+    let mut project_tasks: Vec<(String, i64)> = Vec::new();
+    let mut selector: Vec<(String, i64)> = Vec::new();
     let mut input_buffer = String::new();
     let mut tab_selector: Option<usize> = None;
 
@@ -24,7 +24,7 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
     print!("> ");
     io::stdout().flush().unwrap();
     execute!(io::stdout(), cursor::SavePosition).unwrap();
-    print!("\r\n{:?}", projects);
+    print!("\r\n{:?}", utils::names(&projects));
     execute!(io::stdout(), cursor::RestorePosition).unwrap();
     io::stdout().flush().unwrap();
 
@@ -34,7 +34,6 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
             match code {
                 KeyCode::Char(c) => {
                     tab_selector = None;
-                    //TODO: Make user know which project and task he is on
                     // Add character to buffer
                     input_buffer.push(c);
 
@@ -50,12 +49,12 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!("> {}\r\n", input_buffer);
 
                     // Show buffer below input
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         selector = utils::order_vector(&input_buffer, &projects);
                     } else {
                         selector = utils::order_vector(&input_buffer, &project_tasks);
                     }
-                    print!("{:?}", selector);
+                    print!("{:?}", utils::names(&selector));
 
                     // Return to end of input line
                     execute!(
@@ -81,30 +80,25 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!("\r\n");
                     let user_input = input_buffer.trim().to_string();
 
-                    if selected_project.is_empty() {
+                    if let Some((project_name, project_id)) = &selected_project {
                         if tab_selector.is_none() {
-                            storage.create_project(&user_input);
-                            selected_project = user_input;
-                        } else {
-                            selected_project = selector[tab_selector.unwrap()].to_string();
-                            project_tasks = storage.get_tasks_from_project(&selected_project);
-                            print!("{:?}", project_tasks);
-                        }
-                        //TODO: test this case
-                    } else {
-                        if tab_selector.is_none() {
-                            storage.create_task(&selected_project, &user_input);
+                            let task_id = storage.create_task(*project_id, &user_input);
                             match storage.start_timer_on_task(
-                                &selected_project,
-                                &input_buffer.trim().to_string(),
+                                *project_id,
+                                task_id,
+                                project_name,
+                                &user_input,
                             ) {
                                 Ok(()) => break,
                                 Err(e) => panic!("Failed to start timer on new task: {}", e),
                             }
                         } else {
+                            let (task_name, task_id) = &selector[tab_selector.unwrap()];
                             match storage.start_timer_on_task(
-                                &selected_project,
-                                &selector[tab_selector.unwrap()].to_string(),
+                                *project_id,
+                                *task_id,
+                                project_name,
+                                task_name,
                             ) {
                                 Ok(()) => break,
                                 Err(e) => {
@@ -112,6 +106,14 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                                 }
                             }
                         }
+                    } else if tab_selector.is_none() {
+                        let project_id = storage.create_project(&user_input);
+                        selected_project = Some((user_input, project_id));
+                    } else {
+                        let (project_name, project_id) = selector[tab_selector.unwrap()].clone();
+                        project_tasks = storage.get_tasks_from_project(project_id);
+                        selected_project = Some((project_name, project_id));
+                        print!("{:?}", utils::names(&project_tasks));
                     }
 
                     print!("\r\n");
@@ -136,13 +138,12 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                         print!("> {}\r\n", input_buffer);
 
                         // Show projects below
-                        // TODO: this should be refactored because it is used a lot
-                        if selected_project.is_empty() {
+                        if selected_project.is_none() {
                             selector = utils::order_vector(&input_buffer, &projects);
                         } else {
                             selector = utils::order_vector(&input_buffer, &project_tasks);
                         }
-                        print!("{:?}", selector);
+                        print!("{:?}", utils::names(&selector));
 
                         // Return to end of line
                         execute!(
@@ -168,7 +169,7 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!(">{}\r\n", input_buffer);
 
                     // Show selector below
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         selector = utils::order_vector(&input_buffer, &projects);
                     } else {
                         selector = utils::order_vector(&input_buffer, &project_tasks);
@@ -183,7 +184,7 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                         }
                     }
 
-                    for (i, item) in selector.iter().enumerate() {
+                    for (i, (item, _)) in selector.iter().enumerate() {
                         if Some(i) == tab_selector {
                             // Highlighted item
                             let _ = execute!(
@@ -228,7 +229,7 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!(">{}\r\n", input_buffer);
 
                     // Show selector below
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         selector = utils::order_vector(&input_buffer, &projects);
                     } else {
                         selector = utils::order_vector(&input_buffer, &project_tasks);
@@ -239,7 +240,7 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                         tab_selector = Some(tab_selector.unwrap() - 1);
                     }
 
-                    for (i, item) in selector.iter().enumerate() {
+                    for (i, (item, _)) in selector.iter().enumerate() {
                         if Some(i) == tab_selector {
                             // Highlighted item
                             let _ = execute!(
@@ -272,7 +273,6 @@ pub fn start_record_note(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     .unwrap();
                     io::stdout().flush().unwrap();
                 }
-                //TODO: Add signals support (crtl+c, etc) (or avoid raw terminal handling)
                 KeyCode::Esc => {
                     let _ = execute!(
                         io::stdout(),

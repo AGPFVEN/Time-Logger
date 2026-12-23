@@ -10,13 +10,13 @@ use std::io::{self, Write};
 use app_core::{data_managing::Storage, utils};
 
 pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
-    let projects: Vec<String> = storage.get_projects();
+    let projects: Vec<(String, i64)> = storage.get_projects();
 
     // Needed variables
-    let mut selected_project: String = "".to_string();
-    let mut selected_parent_task: String = "".to_string();
-    let mut project_tasks: Vec<String> = Vec::new();
-    let mut selector: Vec<String> = Vec::new();
+    let mut selected_project: Option<(String, i64)> = None;
+    let mut selected_parent_task: Option<(String, i64)> = None;
+    let mut project_tasks: Vec<(String, i64)> = Vec::new();
+    let mut selector: Vec<(String, i64)> = Vec::new();
     let mut input_buffer = String::new();
     let mut tab_selector: Option<usize> = None;
 
@@ -25,7 +25,7 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
     print!("> ");
     io::stdout().flush().unwrap();
     execute!(io::stdout(), cursor::SavePosition).unwrap();
-    print!("\r\n{:?}", projects);
+    print!("\r\n{:?}", utils::names(&projects));
     execute!(io::stdout(), cursor::RestorePosition).unwrap();
     io::stdout().flush().unwrap();
 
@@ -35,7 +35,6 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
             match code {
                 KeyCode::Char(c) => {
                     tab_selector = None;
-                    //TODO: Make user know which project and task he is on
                     // Add character to buffer
                     input_buffer.push(c);
 
@@ -51,12 +50,12 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!("> {}\r\n", input_buffer);
 
                     // Show buffer below input
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         selector = utils::order_vector(&input_buffer, &projects);
                     } else {
                         selector = utils::order_vector(&input_buffer, &project_tasks);
                     }
-                    print!("{:?}", selector);
+                    print!("{:?}", utils::names(&selector));
 
                     // Return to end of input line
                     execute!(
@@ -81,30 +80,35 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     // Process complete line
                     print!("\r\n");
 
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         if tab_selector.is_none() {
                             print!("To link tasks a project must be selected")
                         } else {
-                            selected_project = selector[tab_selector.unwrap()].to_string();
-                            project_tasks = storage.get_tasks_from_project(&selected_project);
-                            print!("{:?}", project_tasks);
+                            let (project_name, project_id) =
+                                selector[tab_selector.unwrap()].clone();
+                            project_tasks = storage.get_tasks_from_project(project_id);
+                            selected_project = Some((project_name, project_id));
+                            tab_selector = None;
+                            print!("{:?}", utils::names(&project_tasks));
                         }
-                    } else if selected_parent_task.is_empty() {
+                    } else if selected_parent_task.is_none() {
                         if tab_selector.is_none() {
                             print!("To link tasks a task must be selected");
                         } else {
-                            selected_parent_task = selector[tab_selector.unwrap()].to_string();
-                            print!("parent task selected: {:?}", selected_parent_task);
+                            let parent_task = selector[tab_selector.unwrap()].clone();
+                            print!("parent task selected: {:?}", parent_task.0);
+                            selected_parent_task = Some(parent_task);
+                            tab_selector = None;
                         }
                     } else {
                         if tab_selector.is_none() {
                             print!("To link tasks a task must be selected");
                         } else {
-                            storage.link_task_2_task(
-                                &selected_project,
-                                &selected_parent_task,
-                                &selector[tab_selector.unwrap()].to_string(),
-                            );
+                            let project_id = selected_project.as_ref().unwrap().1;
+                            let parent_task_id = selected_parent_task.as_ref().unwrap().1;
+                            let child_task_id = selector[tab_selector.unwrap()].1;
+                            storage.link_task_2_task(project_id, parent_task_id, child_task_id);
+                            break;
                         }
                     }
 
@@ -130,13 +134,12 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                         print!("> {}\r\n", input_buffer);
 
                         // Show projects below
-                        // TODO: this should be refactored because it is used a lot
-                        if selected_project.is_empty() {
+                        if selected_project.is_none() {
                             selector = utils::order_vector(&input_buffer, &projects);
                         } else {
                             selector = utils::order_vector(&input_buffer, &project_tasks);
                         }
-                        print!("{:?}", selector);
+                        print!("{:?}", utils::names(&selector));
 
                         // Return to end of line
                         execute!(
@@ -162,7 +165,7 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!(">{}\r\n", input_buffer);
 
                     // Show selector below
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         selector = utils::order_vector(&input_buffer, &projects);
                     } else {
                         selector = utils::order_vector(&input_buffer, &project_tasks);
@@ -177,7 +180,7 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                         }
                     }
 
-                    for (i, item) in selector.iter().enumerate() {
+                    for (i, (item, _)) in selector.iter().enumerate() {
                         if Some(i) == tab_selector {
                             // Highlighted item
                             let _ = execute!(
@@ -222,7 +225,7 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     print!(">{}\r\n", input_buffer);
 
                     // Show selector below
-                    if selected_project.is_empty() {
+                    if selected_project.is_none() {
                         selector = utils::order_vector(&input_buffer, &projects);
                     } else {
                         selector = utils::order_vector(&input_buffer, &project_tasks);
@@ -233,7 +236,7 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                         tab_selector = Some(tab_selector.unwrap() - 1);
                     }
 
-                    for (i, item) in selector.iter().enumerate() {
+                    for (i, (item, _)) in selector.iter().enumerate() {
                         if Some(i) == tab_selector {
                             // Highlighted item
                             let _ = execute!(
@@ -266,7 +269,6 @@ pub fn link_tasks(storage: Box<dyn Storage>) -> Result<(), io::Error> {
                     .unwrap();
                     io::stdout().flush().unwrap();
                 }
-                //TODO: Add signals support (crtl+c, etc) (or avoid raw terminal handling)
                 KeyCode::Esc => {
                     let _ = execute!(
                         io::stdout(),

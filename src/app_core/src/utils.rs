@@ -1,5 +1,4 @@
 // Función para calcular la distancia de Levenshtein entre dos strings.
-//TODO: Posible optimización con distancia levenshtein
 pub fn levenshtein_distancia(s1: &str, s2: &str) -> usize {
     let len1 = s1.chars().count();
     let len2 = s2.chars().count();
@@ -26,27 +25,31 @@ pub fn levenshtein_distancia(s1: &str, s2: &str) -> usize {
     matriz[len1][len2]
 }
 
-pub fn order_vector(s: &str, v: &Vec<String>) -> Vec<String> {
-    let mut result: Vec<String> = Vec::new();
+pub fn order_vector(s: &str, v: &[(String, i64)]) -> Vec<(String, i64)> {
+    let mut result: Vec<(String, i64)> = Vec::new();
     let mut result_dis: Vec<usize> = Vec::new();
-    for val in v {
-        let lev = levenshtein_distancia(&s.to_lowercase(), &val.to_lowercase());
+    for (name, id) in v {
+        let lev = levenshtein_distancia(&s.to_lowercase(), &name.to_lowercase());
         let mut used_index = 0;
         let mut used = false;
         for (index, value) in result_dis.iter().enumerate() {
             if lev < *value {
-                result.insert(index, val.to_string());
+                result.insert(index, (name.clone(), *id));
                 used_index = index;
                 used = true;
                 break;
             }
         }
-        if used == false {
-            result.push(val.to_string());
+        if !used {
+            result.push((name.clone(), *id));
             result_dis.push(lev);
         } else {
             result_dis.insert(used_index, lev);
         }
     }
-    return result;
+    result
+}
+
+pub fn names(items: &[(String, i64)]) -> Vec<&str> {
+    items.iter().map(|(name, _)| name.as_str()).collect()
 }
